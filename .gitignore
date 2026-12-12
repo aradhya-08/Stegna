@@ -1,4 +1,5 @@
-# Virtual environment
+*.egg-info/
+*.save# Virtual environment
 .venv/
 venv/
 

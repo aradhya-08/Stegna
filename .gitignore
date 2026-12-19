@@ -1,18 +1,19 @@
-*.egg-info/
-*.save# Virtual environment
+
+# Virtual environments
 .venv/
 venv/
 
-# Python cache
+# Python generated files
 __pycache__/
 *.py[cod]
+*.egg-info/
 
-# Test and coverage files
+# Testing and coverage
 .pytest_cache/
 .coverage
 htmlcov/
 
-# IDE settings
+# Editors
 .vscode/
 .idea/
 
@@ -20,5 +21,8 @@ htmlcov/
 output/
 reports/
 
-# OS files
+# Operating system
 .DS_Store
+
+# Temporary files
+*.save

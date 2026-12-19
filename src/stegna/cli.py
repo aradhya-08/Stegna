@@ -1,7 +1,9 @@
+
 import argparse
 
 from stegna.core.detector import detect_file_type
 from stegna.core.plugin_manager import get_plugin
+from stegna.plugins.lsb import embed_message, extract_message
 
 
 def main():
@@ -19,25 +21,42 @@ def main():
         "info",
         help="Identify the format of a file",
     )
-
-    info_parser.add_argument(
-        "file",
-        help="Path to the file to analyse",
-    )
+    info_parser.add_argument("file", help="Path to the file to analyse")
 
     analyze_parser = subparsers.add_parser(
         "analyze",
         help="Analyze a file using its format-specific plugin",
     )
+    analyze_parser.add_argument("file", help="Path to the file to analyse")
 
-    analyze_parser.add_argument(
-        "file",
-        help="Path to the file to analyse",
+    embed_parser = subparsers.add_parser(
+        "embed",
+        help="Embed a text message into a PNG image",
     )
+    embed_parser.add_argument("input", help="Path to the original image")
+    embed_parser.add_argument("output", help="Path for the encoded PNG image")
+    embed_parser.add_argument("message", help="Text message to embed")
+
+    extract_parser = subparsers.add_parser(
+        "extract",
+        help="Extract a hidden text message from an image",
+    )
+    extract_parser.add_argument("file", help="Path to the encoded image")
 
     args = parser.parse_args()
 
     try:
+        if args.command == "embed":
+            embed_message(args.input, args.output, args.message)
+            print("Message embedded successfully!")
+            print("Output image:", args.output)
+            return
+
+        if args.command == "extract":
+            message = extract_message(args.file)
+            print("Extracted message:", message)
+            return
+
         file_type = detect_file_type(args.file)
 
         if args.command == "info":
@@ -60,7 +79,7 @@ def main():
             for key, value in result.items():
                 print(f"{key}: {value}")
 
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, TypeError) as error:
         parser.exit(1, f"Error: {error}\n")
 
 

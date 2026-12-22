@@ -24,3 +24,9 @@ def test_unsupported_format():
 
 def test_unknown_format():
     assert get_plugin("Unknown") is None
+
+
+def test_wav_plugin():
+    from stegna.plugins.audio import analyze_audio
+
+    assert get_plugin("WAV") is analyze_audio

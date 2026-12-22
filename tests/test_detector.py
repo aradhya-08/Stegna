@@ -33,3 +33,13 @@ def test_missing_file_raises_error(tmp_path):
 
     with pytest.raises(OSError, match="Unable to read file"):
         detect_file_type(file_path)
+
+
+def test_detect_wav_file(tmp_path):
+    file_path = tmp_path / "test.wav"
+
+    file_path.write_bytes(
+        b"RIFF" + b"\x00\x00\x00\x00" + b"WAVE" + b"\x00" * 20
+    )
+
+    assert detect_file_type(file_path) == "WAV"

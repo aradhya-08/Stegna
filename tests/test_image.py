@@ -6,7 +6,6 @@ from stegna.plugins.image import analyze_image
 
 def test_analyze_valid_image(tmp_path):
     file_path = tmp_path / "test.png"
-
     Image.new("RGB", (800, 600), "blue").save(file_path)
 
     result = analyze_image(file_path)
@@ -14,6 +13,63 @@ def test_analyze_valid_image(tmp_path):
     assert result["format"] == "PNG"
     assert result["dimensions"] == (800, 600)
     assert result["mode"] == "RGB"
+    assert result["size_bytes"] > 0
+    assert result["frame_count"] == 1
+    assert result["is_animated"] is False
+
+
+def test_analyze_bmp_image(tmp_path):
+    file_path = tmp_path / "test.bmp"
+    Image.new("RGB", (100, 80), "blue").save(file_path)
+
+    result = analyze_image(file_path)
+
+    assert result["format"] == "BMP"
+    assert result["dimensions"] == (100, 80)
+
+
+def test_analyze_jpeg_image(tmp_path):
+    file_path = tmp_path / "test.jpg"
+    Image.new("RGB", (200, 150), "red").save(file_path, format="JPEG")
+
+    result = analyze_image(file_path)
+
+    assert result["format"] == "JPEG"
+    assert result["dimensions"] == (200, 150)
+    assert result["size_bytes"] > 0
+
+
+def test_analyze_gif_image(tmp_path):
+    file_path = tmp_path / "test.gif"
+    Image.new("RGB", (120, 90), "green").save(file_path, format="GIF")
+
+    result = analyze_image(file_path)
+
+    assert result["format"] == "GIF"
+    assert result["dimensions"] == (120, 90)
+    assert result["frame_count"] == 1
+    assert result["is_animated"] is False
+
+
+def test_analyze_animated_gif(tmp_path):
+    file_path = tmp_path / "animated.gif"
+
+    frame1 = Image.new("RGB", (50, 50), "red")
+    frame2 = Image.new("RGB", (50, 50), "blue")
+
+    frame1.save(
+        file_path,
+        save_all=True,
+        append_images=[frame2],
+        duration=200,
+        loop=0,
+    )
+
+    result = analyze_image(file_path)
+
+    assert result["format"] == "GIF"
+    assert result["frame_count"] == 2
+    assert result["is_animated"] is True
 
 
 def test_analyze_invalid_file(tmp_path):
@@ -29,3 +85,102 @@ def test_analyze_missing_file(tmp_path):
 
     with pytest.raises(FileNotFoundError, match="does not exist"):
         analyze_image(file_path)
+
+
+def test_analyze_image_without_exif(tmp_path):
+    file_path = tmp_path / "no_metadata.jpg"
+    Image.new("RGB", (100, 80), "blue").save(file_path, format="JPEG")
+
+    result = analyze_image(file_path)
+
+    assert result["exif_metadata"] == {}
+
+
+def test_analyze_image_with_exif(tmp_path):
+    file_path = tmp_path / "metadata.jpg"
+
+    image = Image.new("RGB", (100, 80), "blue")
+    exif = Image.Exif()
+    exif[271] = "Test Camera"
+    exif[272] = "Model X"
+    exif[306] = "2026:12:22 10:30:00"
+
+    image.save(file_path, format="JPEG", exif=exif)
+
+    result = analyze_image(file_path)
+
+    assert result["exif_metadata"]["camera_make"] == "Test Camera"
+    assert result["exif_metadata"]["camera_model"] == "Model X"
+    assert result["exif_metadata"]["datetime"] == "2026:12:22 10:30:00"
+
+
+def test_png_without_trailing_data(tmp_path):
+    file_path = tmp_path / "clean.png"
+    Image.new("RGB", (20, 20), "blue").save(file_path)
+
+    result = analyze_image(file_path)
+
+    assert result["trailing_data"]["checked"] is True
+    assert result["trailing_data"]["has_trailing_data"] is False
+    assert result["trailing_data"]["trailing_bytes"] == 0
+
+
+def test_png_with_trailing_data(tmp_path):
+    file_path = tmp_path / "appended.png"
+    Image.new("RGB", (20, 20), "blue").save(file_path)
+
+    with open(file_path, "ab") as file:
+        file.write(b"EXTRA_TEST_DATA")
+
+    result = analyze_image(file_path)
+
+    assert result["trailing_data"]["checked"] is True
+    assert result["trailing_data"]["has_trailing_data"] is True
+    assert result["trailing_data"]["trailing_bytes"] == 15
+
+
+def test_jpeg_with_trailing_data(tmp_path):
+    file_path = tmp_path / "appended.jpg"
+    Image.new("RGB", (20, 20), "red").save(file_path, format="JPEG")
+
+    with open(file_path, "ab") as file:
+        file.write(b"EXTRA_TEST_DATA")
+
+    result = analyze_image(file_path)
+
+    assert result["trailing_data"]["checked"] is True
+    assert result["trailing_data"]["has_trailing_data"] is True
+    assert result["trailing_data"]["trailing_bytes"] == 15
+
+
+def test_gif_trailing_data_not_supported(tmp_path):
+    file_path = tmp_path / "test.gif"
+    Image.new("RGB", (20, 20), "green").save(file_path)
+
+    result = analyze_image(file_path)
+
+    assert result["trailing_data"]["checked"] is False
+
+
+def test_lsb_distribution_all_zero(tmp_path):
+    file_path = tmp_path / "even_pixels.png"
+    Image.new("RGB", (2, 2), (100, 100, 100)).save(file_path)
+
+    result = analyze_image(file_path)["lsb_analysis"]
+
+    assert result["total_bits_checked"] == 12
+    assert result["zero_bits"] == 12
+    assert result["one_bits"] == 0
+    assert result["one_bit_ratio"] == 0
+
+
+def test_lsb_distribution_mixed_bits(tmp_path):
+    file_path = tmp_path / "mixed_pixels.png"
+    Image.new("RGB", (2, 2), (101, 102, 103)).save(file_path)
+
+    result = analyze_image(file_path)["lsb_analysis"]
+
+    assert result["total_bits_checked"] == 12
+    assert result["zero_bits"] == 4
+    assert result["one_bits"] == 8
+    assert result["one_bit_ratio"] == round(8 / 12, 4)

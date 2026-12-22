@@ -10,8 +10,16 @@ def test_bmp_plugin():
     assert get_plugin("BMP") is analyze_image
 
 
+def test_jpeg_plugin():
+    assert get_plugin("JPEG") is analyze_image
+
+
+def test_gif_plugin():
+    assert get_plugin("GIF") is analyze_image
+
+
 def test_unsupported_format():
-    assert get_plugin("JPEG") is None
+    assert get_plugin("PDF") is None
 
 
 def test_unknown_format():

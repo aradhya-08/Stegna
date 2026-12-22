@@ -26,3 +26,6 @@ reports/
 
 # Temporary files
 *.save
+
+# Sample files: ignore Windows metadata
+samples/*:Zone.Identifier

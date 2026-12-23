@@ -1,5 +1,6 @@
 from stegna.core.plugin_manager import get_plugin
 from stegna.plugins.image import analyze_image
+from stegna.plugins.pdf import analyze_pdf
 
 
 def test_png_plugin():
@@ -18,8 +19,8 @@ def test_gif_plugin():
     assert get_plugin("GIF") is analyze_image
 
 
-def test_unsupported_format():
-    assert get_plugin("PDF") is None
+def test_pdf_plugin():
+    assert get_plugin("PDF") is analyze_pdf
 
 
 def test_unknown_format():

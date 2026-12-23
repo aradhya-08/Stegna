@@ -27,7 +27,8 @@ The project aims to provide a modular platform for identifying file formats, ins
 | BMP | File identification and basic image analysis |
 | JPEG | File identification only |
 | GIF | File identification only |
-| PDF | File identification only |
+| WAV | Identification and basic uncompressed audio analysis |
+| PDF | Identification and basic document analysis |
 
 **Note:** LSB embedding currently saves the output as PNG, regardless of the input image format.
 

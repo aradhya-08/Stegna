@@ -1,5 +1,6 @@
 from stegna.plugins.audio import analyze_audio
 from stegna.plugins.image import analyze_image
+from stegna.plugins.pdf import analyze_pdf
 
 
 PLUGINS = {
@@ -8,6 +9,7 @@ PLUGINS = {
     "JPEG": analyze_image,
     "GIF": analyze_image,
     "WAV": analyze_audio,
+    "PDF": analyze_pdf,
 }
 
 

@@ -184,3 +184,32 @@ def test_lsb_distribution_mixed_bits(tmp_path):
     assert result["zero_bits"] == 4
     assert result["one_bits"] == 8
     assert result["one_bit_ratio"] == round(8 / 12, 4)
+
+
+
+def test_analyze_nested_exif_metadata(tmp_path):
+    file_path = tmp_path / "nested_metadata.jpg"
+
+    image = Image.new("RGB", (100, 80), "blue")
+    exif = Image.Exif()
+    exif[271] = "Test Camera"
+    exif[272] = "Model X"
+
+    exif._ifds[34665] = {
+        33434: (1, 125),
+        33437: (28, 10),
+        34855: 200,
+        37386: (50, 1),
+    }
+
+    image.save(file_path, format="JPEG", exif=exif)
+
+    result = analyze_image(file_path)
+    metadata = result["exif_metadata"]
+
+    assert metadata["camera_make"] == "Test Camera"
+    assert metadata["camera_model"] == "Model X"
+    assert metadata["exposure_time"] == "(1, 125)"
+    assert metadata["f_number"] == "(28, 10)"
+    assert metadata["iso_speed"] == "200"
+    assert metadata["focal_length"] == "(50, 1)"

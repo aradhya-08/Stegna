@@ -1,9 +1,13 @@
 import os
 
-from PIL import Image, UnidentifiedImageError
+from PIL import ExifTags, Image, UnidentifiedImageError
 
 
 EXIF_TAGS = {
+    33434: "exposure_time",
+    33437: "f_number",
+    34855: "iso_speed",
+    37386: "focal_length",
     271: "camera_make",
     272: "camera_model",
     274: "orientation",
@@ -74,11 +78,30 @@ def analyze_image(file_path):
         with Image.open(file_path) as image:
             exif = image.getexif()
 
-            metadata = {
-                name: str(exif[tag])
-                for tag, name in EXIF_TAGS.items()
-                if tag in exif
-            }
+            metadata = {}
+
+            for tag_id, value in exif.items():
+                if tag_id == 0x8825:
+                    continue
+                name = EXIF_TAGS.get(tag_id, ExifTags.TAGS.get(tag_id, f"tag_{tag_id}"))
+                key = name if tag_id in EXIF_TAGS else str(name).lower().replace(" ", "_")
+                metadata[key] = str(value)
+
+            try:
+                exif_ifd = exif.get_ifd(0x8769)
+                for tag_id, value in exif_ifd.items():
+                    name = EXIF_TAGS.get(tag_id, ExifTags.TAGS.get(tag_id, f"tag_{tag_id}"))
+                    key = name if tag_id in EXIF_TAGS else str(name).lower().replace(" ", "_")
+                    metadata[key] = str(value)
+
+                gps_info = exif.get_ifd(0x8825)
+                if gps_info:
+                    metadata["gps_info"] = {
+                        ExifTags.GPSTAGS.get(tag_id, f"tag_{tag_id}"): str(value)
+                        for tag_id, value in gps_info.items()
+                    }
+            except (AttributeError, KeyError, TypeError, ValueError):
+                pass
 
             image_info = {
                 "format": image.format,

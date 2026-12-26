@@ -71,3 +71,64 @@ def test_invalid_wav(tmp_path):
 def test_missing_wav():
     with pytest.raises(FileNotFoundError):
         analyze_audio("missing.wav")
+
+
+def add_riff_chunk(path, chunk_id, payload, update_size=True):
+    data = path.read_bytes()
+    chunk = chunk_id.encode() + len(payload).to_bytes(4, 'little') + payload
+    if len(payload) % 2:
+        chunk += bytes([0])
+    data += chunk
+    if update_size:
+        data = data[:4] + (len(data) - 8).to_bytes(4, 'little') + data[8:]
+    path.write_bytes(data)
+
+
+def test_detect_info_metadata(tmp_path):
+    from stegna.plugins.audio import inspect_wav_chunks
+
+    path = tmp_path / 'info.wav'
+    create_wav(path, frame_count=10)
+    value = b'Demo Track' + bytes([0])
+    entry = b'INAM' + len(value).to_bytes(4, 'little') + value
+    if len(value) % 2:
+        entry += bytes([0])
+    add_riff_chunk(path, 'LIST', b'INFO' + entry)
+
+    result = inspect_wav_chunks(path)
+    assert result['info_metadata']['INAM'] == 'Demo Track'
+
+
+def test_detect_unknown_chunk(tmp_path):
+    from stegna.plugins.audio import inspect_wav_chunks
+
+    path = tmp_path / 'unknown.wav'
+    create_wav(path, frame_count=10)
+    add_riff_chunk(path, 'XTRA', b'test')
+
+    result = inspect_wav_chunks(path)
+    assert 'XTRA' in result['unknown_chunks']
+
+
+def test_detect_trailing_data(tmp_path):
+    from stegna.plugins.audio import inspect_wav_chunks
+
+    path = tmp_path / 'trailing.wav'
+    create_wav(path, frame_count=10)
+    add_riff_chunk(path, 'JUNK', b'extra', update_size=False)
+
+    result = inspect_wav_chunks(path)
+    assert result['has_trailing_data'] is True
+    assert result['trailing_bytes'] > 0
+
+
+def test_detect_truncated_wav(tmp_path):
+    from stegna.plugins.audio import inspect_wav_chunks
+
+    path = tmp_path / 'truncated.wav'
+    create_wav(path, frame_count=100)
+    data = path.read_bytes()
+    path.write_bytes(data[:-20])
+
+    result = inspect_wav_chunks(path)
+    assert result['is_truncated'] is True

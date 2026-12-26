@@ -94,3 +94,57 @@ def test_pdf_without_attachments(tmp_path):
 
     assert result['embedded_file_count'] == 0
     assert result['embedded_files'] == []
+
+
+def test_detect_javascript(tmp_path):
+    path = tmp_path / 'javascript.pdf'
+
+    writer = PdfWriter()
+    writer.add_blank_page(width=612, height=792)
+    from pypdf.generic import DictionaryObject, NameObject, TextStringObject
+
+    action = DictionaryObject({
+        NameObject("/S"): NameObject("/JavaScript"),
+        NameObject("/JS"): TextStringObject("app.alert('PDF test');"),
+    })
+    writer.add_open_action(action)
+
+    with open(path, 'wb') as file:
+        writer.write(file)
+
+    result = analyze_pdf(path)
+
+    assert result['has_javascript'] is True
+    assert result['javascript_count'] >= 1
+
+
+def test_detect_annotations(tmp_path):
+    from pypdf.generic import (
+        ArrayObject, DictionaryObject, NameObject, NumberObject
+    )
+
+    path = tmp_path / 'annotations.pdf'
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=612, height=792)
+
+    annotation = DictionaryObject({
+        NameObject('/Type'): NameObject('/Annot'),
+        NameObject('/Subtype'): NameObject('/Text'),
+        NameObject('/Rect'): ArrayObject([
+            NumberObject(10), NumberObject(10),
+            NumberObject(100), NumberObject(100)
+        ]),
+    })
+
+    page[NameObject('/Annots')] = ArrayObject([
+        writer._add_object(annotation)
+    ])
+
+    with open(path, 'wb') as file:
+        writer.write(file)
+
+    result = analyze_pdf(path)
+
+    assert result['annotation_count'] == 1
+    assert result['annotations'][0]['subtype'] == '/Text'
+    assert result['annotations'][0]['page'] == 1

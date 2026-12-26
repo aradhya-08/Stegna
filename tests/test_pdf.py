@@ -65,3 +65,32 @@ def test_invalid_pdf(tmp_path):
 def test_missing_pdf():
     with pytest.raises(FileNotFoundError):
         analyze_pdf("does_not_exist.pdf")
+
+
+def test_detect_embedded_file(tmp_path):
+    path = tmp_path / 'with_attachment.pdf'
+
+    writer = PdfWriter()
+    writer.add_blank_page(width=612, height=792)
+    writer.add_attachment('notes.txt', b'Stegna attachment test')
+
+    with open(path, 'wb') as file:
+        writer.write(file)
+
+    result = analyze_pdf(path)
+
+    assert result['embedded_file_count'] == 1
+    assert result['embedded_files'][0]['filename'] == 'notes.txt'
+    assert result['embedded_files'][0]['size_bytes'] == len(
+        b'Stegna attachment test'
+    )
+
+
+def test_pdf_without_attachments(tmp_path):
+    path = tmp_path / 'no_attachment.pdf'
+    create_pdf(path)
+
+    result = analyze_pdf(path)
+
+    assert result['embedded_file_count'] == 0
+    assert result['embedded_files'] == []

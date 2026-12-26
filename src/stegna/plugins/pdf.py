@@ -5,7 +5,7 @@ from pypdf.errors import PdfReadError
 
 
 def analyze_pdf(file_path):
-    """Inspect basic metadata and structure of a PDF file."""
+    """Inspect PDF metadata, structure and embedded attachments."""
 
     try:
         reader = PdfReader(str(file_path), strict=False)
@@ -18,6 +18,8 @@ def analyze_pdf(file_path):
             "metadata": {},
             "page_dimensions_points": [],
             "has_extractable_text": None,
+            "embedded_files": [],
+            "embedded_file_count": 0,
         }
 
         # Do not attempt to bypass PDF encryption.
@@ -28,13 +30,8 @@ def analyze_pdf(file_path):
 
         if metadata:
             for key in (
-                "/Title",
-                "/Author",
-                "/Subject",
-                "/Creator",
-                "/Producer",
-                "/CreationDate",
-                "/ModDate",
+                "/Title", "/Author", "/Subject", "/Creator",
+                "/Producer", "/CreationDate", "/ModDate",
             ):
                 value = metadata.get(key)
                 if value is not None:
@@ -59,6 +56,17 @@ def analyze_pdf(file_path):
                     has_text = True
 
         result["has_extractable_text"] = has_text
+
+        attachments = reader.attachments
+
+        for filename, file_contents in attachments.items():
+            for content in file_contents:
+                result["embedded_files"].append({
+                    "filename": filename,
+                    "size_bytes": len(content),
+                })
+
+        result["embedded_file_count"] = len(result["embedded_files"])
 
         return result
 

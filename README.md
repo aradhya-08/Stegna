@@ -87,8 +87,16 @@ python3 -m stegna embed samples/large.png samples/encoded.png "Hello from Stegna
 
 ### 4. Extract a hidden message
 
+Default length-prefixed extraction:
+
 ```bash
 python3 -m stegna extract samples/encoded.png
+```
+
+Marker-based extraction (for images using an ending marker such as `$t3g0`):
+
+```bash
+python3 -m stegna extract challenge.png --method marker
 ```
 
 ### 5. View available commands
@@ -162,7 +170,7 @@ stegna/
 - The current implementation embeds text messages, not arbitrary files.
 - Image analysis is currently limited to basic properties.
 - No advanced statistical steganalysis is implemented yet.
-- Extracted data is validated using its declared length and UTF-8 decoding; this is not cryptographic authentication.
+- Length-prefixed extraction validates the declared message length and UTF-8 decoding. Marker-based extraction searches for an ending marker and validates UTF-8. Neither method provides cryptographic authentication.
 
 ## Planned Improvements
 

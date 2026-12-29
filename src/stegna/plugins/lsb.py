@@ -136,3 +136,39 @@ def extract_message(image_path):
         raise ValueError(
             "Extracted data is not valid UTF-8 text."
         ) from error
+
+
+def extract_message_marker(image_path, marker=b"$t3g0"):
+    """Extract UTF-8 text ending with a specified byte marker."""
+
+    if not isinstance(marker, bytes) or not marker:
+        raise ValueError("Marker must be a non-empty bytes value.")
+
+    try:
+        with Image.open(image_path) as original:
+            image = original.convert("RGB")
+    except UnidentifiedImageError as error:
+        raise ValueError("The provided file is not a valid image.") from error
+
+    pixels = list(image.get_flattened_data())
+
+    all_bits = [
+        pixel[channel] & 1
+        for pixel in pixels
+        for channel in range(3)
+    ]
+
+    usable_bits = len(all_bits) - (len(all_bits) % 8)
+    data = bits_to_bytes(all_bits[:usable_bits])
+
+    if marker not in data:
+        raise ValueError("Ending marker not found in image.")
+
+    message_bytes = data.split(marker, 1)[0]
+
+    try:
+        return message_bytes.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ValueError(
+            "Extracted data is not valid UTF-8 text."
+        ) from error

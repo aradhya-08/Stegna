@@ -85,3 +85,52 @@ def test_corrupted_header(tmp_path):
 
     with pytest.raises(ValueError, match="Invalid message length"):
         extract_message(output_path)
+
+
+def test_extract_marker_message(tmp_path):
+    path = tmp_path / "marker.png"
+    message = b"CTF test$t3g0"
+
+    Image.new("RGB", (100, 100), "white").save(path)
+
+    with Image.open(path) as original:
+        image = original.convert("RGB")
+
+    bits = [
+        (byte >> position) & 1
+        for byte in message
+        for position in range(7, -1, -1)
+    ]
+
+    pixels = list(image.get_flattened_data())
+    index = 0
+
+    for pixel_index, pixel in enumerate(pixels):
+        updated = list(pixel)
+
+        for channel in range(3):
+            if index >= len(bits):
+                break
+            updated[channel] = replace_lsb(updated[channel], bits[index])
+            index += 1
+
+        pixels[pixel_index] = tuple(updated)
+
+        if index >= len(bits):
+            break
+
+    image.putdata(pixels)
+    image.save(path)
+
+    from stegna.plugins.lsb import extract_message_marker
+    assert extract_message_marker(path) == "CTF test"
+
+
+def test_extract_marker_missing(tmp_path):
+    from stegna.plugins.lsb import extract_message_marker
+
+    path = tmp_path / "no_marker.png"
+    Image.new("RGB", (100, 100), "white").save(path)
+
+    with pytest.raises(ValueError, match="Ending marker not found"):
+        extract_message_marker(path)

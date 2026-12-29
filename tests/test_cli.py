@@ -68,3 +68,37 @@ def test_cli_embed_and_extract(monkeypatch, tmp_path, capsys):
     output = capsys.readouterr().out
 
     assert "Extracted message: Stegna test" in output
+
+
+def test_cli_extract_marker(monkeypatch, tmp_path, capsys):
+    from stegna.plugins.lsb import replace_lsb
+
+    path = tmp_path / "marker.png"
+    Image.new("RGB", (100, 100), "white").save(path)
+
+    with Image.open(path) as original:
+        image = original.convert("RGB")
+
+    data = b"CLI marker test$t3g0"
+    bits = [(byte >> pos) & 1 for byte in data for pos in range(7, -1, -1)]
+    pixels = list(image.get_flattened_data())
+    index = 0
+
+    for i, pixel in enumerate(pixels):
+        updated = list(pixel)
+        for channel in range(3):
+            if index >= len(bits):
+                break
+            updated[channel] = replace_lsb(updated[channel], bits[index])
+            index += 1
+        pixels[i] = tuple(updated)
+        if index >= len(bits):
+            break
+
+    image.putdata(pixels)
+    image.save(path)
+
+    monkeypatch.setattr("sys.argv", ["stegna", "extract", str(path), "--method", "marker"])
+    main()
+
+    assert "Extracted message: CLI marker test" in capsys.readouterr().out

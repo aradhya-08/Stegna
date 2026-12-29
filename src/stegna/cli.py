@@ -3,7 +3,7 @@ import argparse
 
 from stegna.core.detector import detect_file_type
 from stegna.core.plugin_manager import get_plugin
-from stegna.plugins.lsb import embed_message, extract_message
+from stegna.plugins.lsb import embed_message, extract_message, extract_message_marker
 
 
 def main():
@@ -42,6 +42,7 @@ def main():
         help="Extract a hidden text message from an image",
     )
     extract_parser.add_argument("file", help="Path to the encoded image")
+    extract_parser.add_argument("--method", choices=("length", "marker"), default="length", help="Extraction format")
 
     args = parser.parse_args()
 
@@ -53,7 +54,10 @@ def main():
             return
 
         if args.command == "extract":
-            message = extract_message(args.file)
+            if args.method == "marker":
+                message = extract_message_marker(args.file)
+            else:
+                message = extract_message(args.file)
             print("Extracted message:", message)
             return
 

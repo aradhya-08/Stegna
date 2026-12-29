@@ -121,6 +121,8 @@ def analyze_image(file_path):
             image_info["png_analysis"] = analyze_png_chunks(file_path)
         elif image.format == "JPEG":
             image_info["jpeg_analysis"] = analyze_jpeg_segments(file_path)
+        elif image.format == "GIF":
+            image_info["gif_analysis"] = analyze_gif_blocks(file_path)
 
         return image_info
 
@@ -295,4 +297,165 @@ def analyze_jpeg_segments(file_path):
         "segments": segments,
         "segment_count": len(segments),
         "malformed_segment_data": malformed,
+    }
+
+
+def analyze_gif_blocks(file_path):
+    """Inspect GIF headers, image descriptors, color tables and extensions."""
+    with open(file_path, "rb") as file:
+        data = file.read()
+
+    if len(data) < 13 or data[:6] not in (b"GIF87a", b"GIF89a"):
+        raise ValueError("Invalid or truncated GIF file.")
+
+    version = data[:6].decode("ascii")
+    width = int.from_bytes(data[6:8], "little")
+    height = int.from_bytes(data[8:10], "little")
+    packed = data[10]
+
+    position = 13
+    global_table = bool(packed & 0x80)
+    global_table_entries = 0
+
+    if global_table:
+        global_table_entries = 2 ** ((packed & 0x07) + 1)
+        position += global_table_entries * 3
+
+    if position > len(data):
+        raise ValueError("Truncated GIF global color table.")
+
+    images = []
+    applications = []
+    comments = []
+    extension_counts = {}
+    malformed = False
+    trailer_found = False
+
+    def read_sub_blocks(pos):
+        blocks = []
+        while pos < len(data):
+            size = data[pos]
+            pos += 1
+            if size == 0:
+                return blocks, pos, True
+            if pos + size > len(data):
+                return blocks, len(data), False
+            blocks.append(data[pos:pos + size])
+            pos += size
+        return blocks, pos, False
+
+    while position < len(data):
+        block_type = data[position]
+        position += 1
+
+        if block_type == 0x3B:
+            trailer_found = True
+            break
+
+        if block_type == 0x2C:
+            if position + 9 > len(data):
+                malformed = True
+                break
+
+            left = int.from_bytes(data[position:position + 2], "little")
+            top = int.from_bytes(data[position + 2:position + 4], "little")
+            image_width = int.from_bytes(data[position + 4:position + 6], "little")
+            image_height = int.from_bytes(data[position + 6:position + 8], "little")
+            image_packed = data[position + 8]
+            position += 9
+
+            local_table = bool(image_packed & 0x80)
+            local_entries = 0
+
+            if local_table:
+                local_entries = 2 ** ((image_packed & 0x07) + 1)
+                position += local_entries * 3
+
+            if position >= len(data):
+                malformed = True
+                break
+
+            position += 1  # LZW minimum code size
+            _, position, valid = read_sub_blocks(position)
+
+            images.append({
+                "left": left,
+                "top": top,
+                "width": image_width,
+                "height": image_height,
+                "local_color_table": local_table,
+                "local_color_table_entries": local_entries,
+            })
+
+            if not valid:
+                malformed = True
+                break
+
+        elif block_type == 0x21:
+            if position >= len(data):
+                malformed = True
+                break
+
+            label = data[position]
+            position += 1
+            extension_counts[label] = extension_counts.get(label, 0) + 1
+
+            if label == 0xF9:
+                if position >= len(data):
+                    malformed = True
+                    break
+                size = data[position]
+                position += 1
+                if size != 4 or position + size >= len(data):
+                    malformed = True
+                    break
+                position += size
+                if data[position] != 0:
+                    malformed = True
+                    break
+                position += 1
+
+            else:
+                first_block = None
+
+                if label in (0xFF, 0x01):
+                    if position >= len(data):
+                        malformed = True
+                        break
+                    size = data[position]
+                    position += 1
+                    if position + size > len(data):
+                        malformed = True
+                        break
+                    first_block = data[position:position + size]
+                    position += size
+
+                blocks, position, valid = read_sub_blocks(position)
+
+                if not valid:
+                    malformed = True
+                    break
+
+                if label == 0xFE:
+                    comments.append(b"".join(blocks).decode("latin-1"))
+
+                elif label == 0xFF and first_block is not None:
+                    applications.append(first_block.decode("latin-1", errors="replace"))
+
+        else:
+            malformed = True
+            break
+
+    return {
+        "version": version,
+        "logical_screen": {"width": width, "height": height},
+        "global_color_table": global_table,
+        "global_color_table_entries": global_table_entries,
+        "image_count": len(images),
+        "images": images,
+        "application_extensions": applications,
+        "comments": comments,
+        "extension_counts": extension_counts,
+        "trailer_found": trailer_found,
+        "malformed_data": malformed or not trailer_found,
     }

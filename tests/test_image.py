@@ -292,3 +292,40 @@ def test_analyze_jpeg_truncated_segment(tmp_path):
     result = analyze_jpeg_segments(file_path)
 
     assert result["malformed_segment_data"] is True
+
+
+def test_analyze_gif_block_structure(tmp_path):
+    file_path = tmp_path / "blocks.gif"
+    frame1 = Image.new("RGB", (40, 30), "red")
+    frame2 = Image.new("RGB", (40, 30), "blue")
+
+    frame1.save(
+        file_path,
+        save_all=True,
+        append_images=[frame2],
+        duration=200,
+        loop=0,
+        comment=b"Stegna GIF test",
+    )
+
+    result = analyze_image(file_path)["gif_analysis"]
+
+    assert result["version"] in ("GIF87a", "GIF89a")
+    assert result["logical_screen"] == {"width": 40, "height": 30}
+    assert result["image_count"] == 2
+    assert result["global_color_table"] is True
+    assert result["trailer_found"] is True
+    assert result["malformed_data"] is False
+    assert "NETSCAPE2.0" in result["application_extensions"]
+    assert "Stegna GIF test" in result["comments"]
+
+
+def test_analyze_truncated_gif_blocks(tmp_path):
+    file_path = tmp_path / "truncated.gif"
+    Image.new("RGB", (20, 20), "green").save(file_path, format="GIF")
+    file_path.write_bytes(file_path.read_bytes()[:-1])
+
+    result = analyze_image(file_path)["gif_analysis"]
+
+    assert result["malformed_data"] is True
+    assert result["trailer_found"] is False

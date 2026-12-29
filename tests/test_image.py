@@ -265,3 +265,30 @@ def test_analyze_png_compressed_and_international_text(tmp_path):
     assert result["text_metadata"]["Compressed"] == "Stegna compressed test"
     assert result["text_metadata"]["International"] == "Stegna international test"
     assert "vpAg" in result["unknown_chunks"]
+
+
+
+def test_analyze_jpeg_segments(tmp_path):
+    file_path = tmp_path / "segments.jpg"
+    Image.new("RGB", (100, 80), "red").save(file_path, format="JPEG")
+
+    result = analyze_image(file_path)
+    analysis = result["jpeg_analysis"]
+    markers = [segment["marker"] for segment in analysis["segments"]]
+
+    assert analysis["segment_count"] > 0
+    assert "FFE0" in markers
+    assert "FFDB" in markers
+    assert "FFDA" in markers
+    assert analysis["malformed_segment_data"] is False
+
+
+def test_analyze_jpeg_truncated_segment(tmp_path):
+    from stegna.plugins.image import analyze_jpeg_segments
+
+    file_path = tmp_path / "truncated.jpg"
+    file_path.write_bytes(bytes.fromhex("ffd8ffe00010") + b"short")
+
+    result = analyze_jpeg_segments(file_path)
+
+    assert result["malformed_segment_data"] is True

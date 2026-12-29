@@ -119,6 +119,8 @@ def analyze_image(file_path):
 
         if image.format == "PNG":
             image_info["png_analysis"] = analyze_png_chunks(file_path)
+        elif image.format == "JPEG":
+            image_info["jpeg_analysis"] = analyze_jpeg_segments(file_path)
 
         return image_info
 
@@ -233,4 +235,64 @@ def analyze_png_chunks(file_path):
         "chunk_count": len(chunks),
         "text_metadata": text_metadata,
         "unknown_chunks": unknown_chunks,
+    }
+
+
+def analyze_jpeg_segments(file_path):
+    """Inspect JPEG marker segments and their declared sizes."""
+    with open(file_path, "rb") as file:
+        data = file.read()
+
+    if not data.startswith(bytes.fromhex("ffd8")):
+        raise ValueError("The provided file is not a valid JPEG.")
+
+    segments = []
+    position = 2
+    malformed = False
+    standalone = {0x01, *range(0xD0, 0xDA)}
+
+    while position < len(data):
+        if data[position] != 0xFF:
+            malformed = True
+            break
+
+        while position < len(data) and data[position] == 0xFF:
+            position += 1
+
+        if position >= len(data):
+            malformed = True
+            break
+
+        marker = data[position]
+        position += 1
+
+        if marker == 0x00:
+            continue
+
+        if marker in standalone or marker == 0xD9:
+            segments.append({"marker": f"FF{marker:02X}", "size": 0})
+            if marker == 0xD9:
+                break
+            continue
+
+        if position + 2 > len(data):
+            malformed = True
+            break
+
+        length = int.from_bytes(data[position:position + 2], "big")
+
+        if length < 2 or position + length > len(data):
+            malformed = True
+            break
+
+        segments.append({"marker": f"FF{marker:02X}", "size": length})
+        position += length
+
+        if marker == 0xDA:
+            break
+
+    return {
+        "segments": segments,
+        "segment_count": len(segments),
+        "malformed_segment_data": malformed,
     }

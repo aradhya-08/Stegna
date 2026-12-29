@@ -117,6 +117,9 @@ def analyze_image(file_path):
                 "lsb_analysis": analyze_lsb_distribution(image),
             }
 
+        if image.format == "PNG":
+            image_info["png_analysis"] = analyze_png_chunks(file_path)
+
         return image_info
 
     except UnidentifiedImageError as error:
@@ -151,4 +154,83 @@ def analyze_lsb_distribution(image):
         "zero_bits": zero_bits,
         "one_bits": one_bits,
         "one_bit_ratio": round(one_bits / total_bits, 4) if total_bits else 0,
+    }
+
+
+
+def analyze_png_chunks(file_path):
+    """Inspect PNG chunks and extract available text metadata."""
+    import zlib
+
+    known_chunks = {
+        b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS",
+        b"cHRM", b"gAMA", b"iCCP", b"sBIT", b"sRGB",
+        b"bKGD", b"hIST", b"pHYs", b"sPLT", b"tIME",
+        b"tEXt", b"zTXt", b"iTXt",
+    }
+
+    chunks = []
+    text_metadata = {}
+    unknown_chunks = []
+    position = 8
+
+    with open(file_path, "rb") as file:
+        data = file.read()
+
+    if not data.startswith(bytes.fromhex("89504e470d0a1a0a")):
+        raise ValueError("The provided file is not a valid PNG.")
+
+    while position + 12 <= len(data):
+        length = int.from_bytes(data[position:position + 4], "big")
+        chunk_type = data[position + 4:position + 8]
+        chunk_end = position + 12 + length
+
+        if chunk_end > len(data):
+            raise ValueError("PNG contains a truncated chunk.")
+
+        chunk_data = data[position + 8:position + 8 + length]
+        chunk_name = chunk_type.decode("ascii", errors="replace")
+
+        chunks.append({"type": chunk_name, "size": length})
+
+        if chunk_type not in known_chunks:
+            unknown_chunks.append(chunk_name)
+
+        if chunk_type == b"tEXt":
+            keyword, separator, value = chunk_data.partition(bytes([0]))
+            if separator:
+                text_metadata[keyword.decode("latin-1")] = value.decode("latin-1", errors="replace")
+
+        elif chunk_type == b"zTXt":
+            keyword, separator, rest = chunk_data.partition(bytes([0]))
+            if separator and len(rest) >= 2 and rest[0] == 0:
+                try:
+                    text_metadata[keyword.decode("latin-1")] = zlib.decompress(rest[1:]).decode("latin-1", errors="replace")
+                except zlib.error:
+                    text_metadata[keyword.decode("latin-1")] = "[Invalid compressed text]"
+
+        elif chunk_type == b"iTXt":
+            keyword, separator, rest = chunk_data.partition(bytes([0]))
+            if separator and len(rest) >= 2:
+                flag, method = rest[0], rest[1]
+                language, separator, rest = rest[2:].partition(bytes([0]))
+                translated, separator, value = rest.partition(bytes([0]))
+                if separator:
+                    try:
+                        if flag == 1 and method == 0:
+                            value = zlib.decompress(value)
+                        text_metadata[keyword.decode("latin-1")] = value.decode("utf-8", errors="replace")
+                    except zlib.error:
+                        text_metadata[keyword.decode("latin-1")] = "[Invalid compressed text]"
+
+        if chunk_type == b"IEND":
+            break
+
+        position = chunk_end
+
+    return {
+        "chunks": chunks,
+        "chunk_count": len(chunks),
+        "text_metadata": text_metadata,
+        "unknown_chunks": unknown_chunks,
     }

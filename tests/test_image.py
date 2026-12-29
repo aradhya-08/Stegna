@@ -213,3 +213,55 @@ def test_analyze_nested_exif_metadata(tmp_path):
     assert metadata["f_number"] == "(28, 10)"
     assert metadata["iso_speed"] == "200"
     assert metadata["focal_length"] == "(50, 1)"
+
+
+
+def test_analyze_png_chunks(tmp_path):
+    from PIL import PngImagePlugin
+    from stegna.plugins.image import analyze_png_chunks
+
+    path = tmp_path / "metadata.png"
+    metadata = PngImagePlugin.PngInfo()
+    metadata.add_text("Comment", "Stegna PNG test")
+    Image.new("RGB", (10, 10), "white").save(path, pnginfo=metadata)
+
+    result = analyze_png_chunks(path)
+
+    assert result["chunk_count"] >= 3
+    assert result["chunks"][0]["type"] == "IHDR"
+    assert result["chunks"][-1]["type"] == "IEND"
+    assert result["text_metadata"]["Comment"] == "Stegna PNG test"
+
+
+def test_analyze_png_truncated_chunk(tmp_path):
+    from stegna.plugins.image import analyze_png_chunks
+
+    path = tmp_path / "truncated.png"
+    path.write_bytes(
+        bytes.fromhex("89504e470d0a1a0a")
+        + bytes.fromhex("00000010")
+        + b"tEXt"
+        + b"short"
+    )
+
+    with pytest.raises(ValueError, match="truncated chunk"):
+        analyze_png_chunks(path)
+
+
+def test_analyze_png_compressed_and_international_text(tmp_path):
+    from PIL import PngImagePlugin
+    from stegna.plugins.image import analyze_png_chunks
+
+    path = tmp_path / "advanced_metadata.png"
+    metadata = PngImagePlugin.PngInfo()
+    metadata.add_text("Compressed", "Stegna compressed test", zip=True)
+    metadata.add_itxt("International", "Stegna international test", zip=True)
+    metadata.add(b"vpAg", b"unknown payload")
+
+    Image.new("RGB", (10, 10), "white").save(path, pnginfo=metadata)
+
+    result = analyze_png_chunks(path)
+
+    assert result["text_metadata"]["Compressed"] == "Stegna compressed test"
+    assert result["text_metadata"]["International"] == "Stegna international test"
+    assert "vpAg" in result["unknown_chunks"]

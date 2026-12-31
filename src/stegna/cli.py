@@ -1,5 +1,6 @@
 
 import argparse
+import json
 
 from stegna.core.detector import detect_file_type
 from stegna.core.plugin_manager import get_plugin
@@ -28,6 +29,10 @@ def main():
         help="Analyze a file using its format-specific plugin",
     )
     analyze_parser.add_argument("file", help="Path to the file to analyse")
+    analyze_parser.add_argument(
+        "--output",
+        help="Save analysis results as a JSON report",
+    )
 
     embed_parser = subparsers.add_parser(
         "embed",
@@ -78,6 +83,16 @@ def main():
                 return
 
             result = plugin(args.file)
+
+            if args.output:
+                report = {
+                    "file": args.file,
+                    "detected_format": file_type,
+                    "analysis": result,
+                }
+                with open(args.output, "w", encoding="utf-8") as report_file:
+                    json.dump(report, report_file, indent=4, default=str)
+                print("JSON report saved to:", args.output)
 
             print("\nAnalysis results:")
             for key, value in result.items():

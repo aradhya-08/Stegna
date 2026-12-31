@@ -102,3 +102,23 @@ def test_cli_extract_marker(monkeypatch, tmp_path, capsys):
     main()
 
     assert "Extracted message: CLI marker test" in capsys.readouterr().out
+
+def test_cli_analyze_json_report(monkeypatch, tmp_path, capsys):
+    import json
+
+    file_path = tmp_path / "sample.png"
+    report_path = tmp_path / "report.json"
+    Image.new("RGB", (10, 10), "white").save(file_path)
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["stegna", "analyze", str(file_path), "--output", str(report_path)],
+    )
+
+    main()
+
+    assert report_path.exists()
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert report["detected_format"] == "PNG"
+    assert report["analysis"]["dimensions"] == [10, 10]
+    assert "JSON report saved to:" in capsys.readouterr().out

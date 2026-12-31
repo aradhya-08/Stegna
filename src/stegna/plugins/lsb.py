@@ -95,7 +95,8 @@ def embed_message(input_path, output_path, message):
             break
 
     modified.putdata(pixels)
-    modified.save(output_path, format="PNG")
+    output_format = "BMP" if str(output_path).lower().endswith(".bmp") else "PNG"
+    modified.save(output_path, format=output_format)
 
 
 def extract_message(image_path):

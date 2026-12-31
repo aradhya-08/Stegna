@@ -134,3 +134,30 @@ def test_extract_marker_missing(tmp_path):
 
     with pytest.raises(ValueError, match="Ending marker not found"):
         extract_message_marker(path)
+
+
+def test_embed_extract_bmp(tmp_path):
+    input_path = tmp_path / "input.bmp"
+    output_path = tmp_path / "encoded.bmp"
+
+    Image.new("RGB", (100, 100), "white").save(input_path, format="BMP")
+
+    embed_message(input_path, output_path, "Stegna BMP test")
+
+    assert output_path.exists()
+
+    with Image.open(output_path) as result:
+        assert result.format == "BMP"
+
+    assert extract_message(output_path) == "Stegna BMP test"
+
+
+def test_embed_extract_bmp_unicode(tmp_path):
+    input_path = tmp_path / "input.bmp"
+    output_path = tmp_path / "encoded.bmp"
+
+    Image.new("RGB", (100, 100), "white").save(input_path, format="BMP")
+
+    embed_message(input_path, output_path, "नमस्ते")
+
+    assert extract_message(output_path) == "नमस्ते"

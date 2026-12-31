@@ -123,6 +123,8 @@ def analyze_image(file_path):
             image_info["jpeg_analysis"] = analyze_jpeg_segments(file_path)
         elif image.format == "GIF":
             image_info["gif_analysis"] = analyze_gif_blocks(file_path)
+        elif image.format == "BMP":
+            image_info["bmp_analysis"] = analyze_bmp_structure(file_path)
 
         return image_info
 
@@ -458,4 +460,72 @@ def analyze_gif_blocks(file_path):
         "extension_counts": extension_counts,
         "trailer_found": trailer_found,
         "malformed_data": malformed or not trailer_found,
+    }
+
+
+def analyze_bmp_structure(file_path):
+    """Inspect the Windows BMP file header and DIB information header."""
+    with open(file_path, "rb") as file:
+        data = file.read()
+
+    if len(data) < 18 or data[:2] != b"BM":
+        raise ValueError("Invalid or truncated BMP file.")
+
+    declared_size = int.from_bytes(data[2:6], "little")
+    pixel_offset = int.from_bytes(data[10:14], "little")
+    dib_size = int.from_bytes(data[14:18], "little")
+
+    if dib_size < 40:
+        raise ValueError("Unsupported BMP DIB header size.")
+
+    header_end = 14 + dib_size
+
+    if len(data) < header_end:
+        raise ValueError("Truncated BMP DIB header.")
+
+    width = int.from_bytes(data[18:22], "little", signed=True)
+    height = int.from_bytes(data[22:26], "little", signed=True)
+    planes = int.from_bytes(data[26:28], "little")
+    bits_per_pixel = int.from_bytes(data[28:30], "little")
+    compression = int.from_bytes(data[30:34], "little")
+    image_size = int.from_bytes(data[34:38], "little")
+    x_pixels_per_meter = int.from_bytes(data[38:42], "little", signed=True)
+    y_pixels_per_meter = int.from_bytes(data[42:46], "little", signed=True)
+    colors_used = int.from_bytes(data[46:50], "little")
+
+    compression_types = {
+        0: "BI_RGB",
+        1: "BI_RLE8",
+        2: "BI_RLE4",
+        3: "BI_BITFIELDS",
+        4: "BI_JPEG",
+        5: "BI_PNG",
+        6: "BI_ALPHABITFIELDS",
+    }
+
+    malformed = (
+        pixel_offset < header_end
+        or pixel_offset > len(data)
+        or declared_size > len(data)
+        or planes != 1
+    )
+
+    return {
+        "declared_file_size": declared_size,
+        "actual_file_size": len(data),
+        "dib_header_size": dib_size,
+        "pixel_data_offset": pixel_offset,
+        "width": width,
+        "height": height,
+        "bits_per_pixel": bits_per_pixel,
+        "planes": planes,
+        "compression": compression_types.get(
+            compression, f"UNKNOWN ({compression})"
+        ),
+        "image_data_size": image_size,
+        "horizontal_resolution": x_pixels_per_meter,
+        "vertical_resolution": y_pixels_per_meter,
+        "colors_used": colors_used,
+        "bytes_before_pixel_data": max(0, pixel_offset - header_end),
+        "malformed_header": malformed,
     }

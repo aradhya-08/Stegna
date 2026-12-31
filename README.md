@@ -24,7 +24,7 @@ The project aims to provide a modular platform for identifying file formats, ins
 | Format | Current Support |
 |---|---|
 | PNG | Image analysis, EXIF metadata, chunk inspection, text metadata (tEXt, zTXt, iTXt), unknown chunk detection, trailing data detection, LSB analysis, embedding and extraction |
-| BMP | Image analysis, EXIF metadata and trailing data detection |
+| BMP | Image analysis, DIB header inspection, color depth, compression, pixel-data offset and file-size validation |
 | JPEG | Image analysis, EXIF metadata, marker segment inspection and trailing data detection |
 | GIF | Image analysis, frame count, animation detection, color table inspection, image descriptor parsing, application and comment extension extraction |
 | WAV | Identification and basic uncompressed audio analysis |

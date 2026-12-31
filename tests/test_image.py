@@ -329,3 +329,35 @@ def test_analyze_truncated_gif_blocks(tmp_path):
 
     assert result["malformed_data"] is True
     assert result["trailer_found"] is False
+
+
+def test_analyze_bmp_structure(tmp_path):
+    file_path = tmp_path / "structure.bmp"
+    Image.new("RGB", (100, 80), "blue").save(file_path, format="BMP")
+
+    result = analyze_image(file_path)["bmp_analysis"]
+
+    assert result["dib_header_size"] >= 40
+    assert result["width"] == 100
+    assert abs(result["height"]) == 80
+    assert result["bits_per_pixel"] == 24
+    assert result["planes"] == 1
+    assert result["compression"] == "BI_RGB"
+    assert result["pixel_data_offset"] >= 54
+    assert result["declared_file_size"] == result["actual_file_size"]
+    assert result["malformed_header"] is False
+
+
+def test_analyze_bmp_invalid_pixel_offset(tmp_path):
+    file_path = tmp_path / "invalid_offset.bmp"
+    Image.new("RGB", (20, 20), "red").save(file_path, format="BMP")
+
+    data = bytearray(file_path.read_bytes())
+    data[10:14] = (10).to_bytes(4, "little")
+    file_path.write_bytes(data)
+
+    from stegna.plugins.image import analyze_bmp_structure
+
+    result = analyze_bmp_structure(file_path)
+
+    assert result["malformed_header"] is True

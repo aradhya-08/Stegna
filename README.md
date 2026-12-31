@@ -27,7 +27,7 @@ The project aims to provide a modular platform for identifying file formats, ins
 | BMP | Image analysis, DIB header inspection, color depth, compression, pixel-data offset and file-size validation, LSB embedding and extraction |
 | JPEG | Image analysis, EXIF metadata, marker segment inspection and trailing data detection |
 | GIF | Image analysis, frame count, animation detection, color table inspection, image descriptor parsing, application and comment extension extraction |
-| WAV | Identification and basic uncompressed audio analysis |
+| WAV | Identification, RIFF chunk and INFO metadata inspection, trailing and truncated data detection, PCM sample statistics (8-bit and 16-bit), and sample LSB distribution |
 | PDF | Identification and basic document analysis |
 
 **Note:** LSB embedding supports PNG and BMP output. A 32-bit message-length header and CRC32 checksum are stored with each payload, and extraction verifies the checksum.

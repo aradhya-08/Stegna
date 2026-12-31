@@ -132,3 +132,45 @@ def test_detect_truncated_wav(tmp_path):
 
     result = inspect_wav_chunks(path)
     assert result['is_truncated'] is True
+
+
+def test_sample_level_analysis(tmp_path):
+    import struct
+
+    path = tmp_path / "samples.wav"
+
+    with wave.open(str(path), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(8000)
+        audio.writeframes(struct.pack("<hhhh", 0, 1000, -1000, 32767))
+
+    result = analyze_audio(path)["sample_analysis"]
+
+    assert result["supported"] is True
+    assert result["sample_count"] == 4
+    assert result["minimum"] == -1000
+    assert result["maximum"] == 32767
+    assert result["zero_sample_percentage"] == 25.0
+    assert result["clipped_sample_percentage"] == 25.0
+    assert result["lsb_one_count"] == 1
+
+
+def test_empty_wav_sample_analysis(tmp_path):
+    path = tmp_path / "empty_samples.wav"
+    create_wav(path, frame_count=0)
+
+    result = analyze_audio(path)["sample_analysis"]
+
+    assert result["supported"] is True
+    assert result["sample_count"] == 0
+    assert result["rms"] == 0
+
+
+def test_unsupported_sample_width(tmp_path):
+    path = tmp_path / "wide_samples.wav"
+    create_wav(path, sample_width=3, frame_count=10)
+
+    result = analyze_audio(path)["sample_analysis"]
+
+    assert result["supported"] is False

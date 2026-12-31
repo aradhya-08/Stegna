@@ -1,6 +1,7 @@
 import os
 import struct
 import wave
+import math
 
 
 KNOWN_CHUNKS = {
@@ -88,8 +89,70 @@ def inspect_wav_chunks(file_path):
     return result
 
 
+def analyze_pcm_samples(file_path, sample_width, channels):
+    """Calculate basic statistics for 8-bit or 16-bit PCM audio."""
+
+    with wave.open(str(file_path), "rb") as audio:
+        frames = audio.readframes(audio.getnframes())
+
+    if sample_width not in (1, 2):
+        return {
+            "supported": False,
+            "reason": "Sample analysis supports only 8-bit and 16-bit PCM.",
+        }
+
+    if sample_width == 1:
+        samples = [value - 128 for value in frames]
+        minimum, maximum = -128, 127
+    else:
+        count = len(frames) // 2
+        samples = list(struct.unpack("<" + "h" * count, frames))
+        minimum, maximum = -32768, 32767
+
+    if not samples:
+        return {
+            "supported": True,
+            "sample_count": 0,
+            "minimum": 0,
+            "maximum": 0,
+            "mean": 0,
+            "rms": 0,
+            "zero_sample_percentage": 0,
+            "clipped_sample_percentage": 0,
+            "lsb_zero_count": 0,
+            "lsb_one_count": 0,
+            "lsb_one_percentage": 0,
+        }
+
+    count = len(samples)
+    zero_count = sum(value == 0 for value in samples)
+    clipped_count = sum(
+        value in (minimum, maximum) for value in samples
+    )
+    lsb_one_count = sum(value & 1 != 0 for value in samples)
+
+    return {
+        "supported": True,
+        "sample_count": count,
+        "minimum": min(samples),
+        "maximum": max(samples),
+        "mean": round(sum(samples) / count, 3),
+        "rms": round(
+            math.sqrt(sum(value * value for value in samples) / count),
+            3,
+        ),
+        "zero_sample_percentage": round(zero_count / count * 100, 3),
+        "clipped_sample_percentage": round(
+            clipped_count / count * 100, 3
+        ),
+        "lsb_zero_count": count - lsb_one_count,
+        "lsb_one_count": lsb_one_count,
+        "lsb_one_percentage": round(lsb_one_count / count * 100, 3),
+    }
+
+
 def analyze_audio(file_path):
-    """Inspect WAV properties, RIFF chunks and available metadata."""
+    """Inspect WAV properties, RIFF chunks and sample-level statistics."""
 
     try:
         with wave.open(str(file_path), "rb") as audio:
@@ -112,6 +175,12 @@ def analyze_audio(file_path):
             }
 
         result["riff_analysis"] = inspect_wav_chunks(file_path)
+
+        if result["compression_type"] == "NONE":
+            result["sample_analysis"] = analyze_pcm_samples(
+                file_path, sample_width, channels
+            )
+
         return result
 
     except wave.Error as error:
@@ -121,5 +190,5 @@ def analyze_audio(file_path):
 
     except FileNotFoundError as error:
         raise FileNotFoundError(
-            f"The file \"{file_path}\" does not exist."
+            f'The file "{file_path}" does not exist.'
         ) from error

@@ -30,7 +30,7 @@ The project aims to provide a modular platform for identifying file formats, ins
 | WAV | Identification and basic uncompressed audio analysis |
 | PDF | Identification and basic document analysis |
 
-**Note:** LSB embedding currently saves the output as PNG, regardless of the input image format.
+**Note:** LSB embedding supports PNG and BMP output. A 32-bit message-length header and CRC32 checksum are stored with each payload, and extraction verifies the checksum.
 
 ## Installation
 
@@ -165,7 +165,7 @@ stegna/
 
 ## Current Limitations
 
-- LSB embedding and extraction currently support RGB-based image processing.
+- LSB embedding and extraction support RGB-based PNG and BMP images, with CRC32 payload integrity verification.
 - Encoded output is saved as PNG.
 - The current implementation embeds text messages, not arbitrary files.
 - Image analysis is currently limited to basic properties.

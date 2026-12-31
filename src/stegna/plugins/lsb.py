@@ -1,4 +1,6 @@
 
+import zlib
+
 from PIL import Image, UnidentifiedImageError
 
 
@@ -48,7 +50,7 @@ def embed_message(input_path, output_path, message):
         raise TypeError("Message must be a string.")
 
     data = message.encode("utf-8")
-    header = len(data).to_bytes(4, "big")
+    header = len(data).to_bytes(4, "big") + zlib.crc32(data).to_bytes(4, "big")
 
     all_bits = [
         (byte >> position) & 1
@@ -123,13 +125,17 @@ def extract_message(image_path):
     header = bits_to_bytes(all_bits[:32])
     message_length = int.from_bytes(header, "big")
 
-    required_bits = 32 + message_length * 8
+    required_bits = 64 + message_length * 8
 
     if required_bits > capacity:
         raise ValueError("Invalid message length or corrupted image.")
 
-    message_bits = all_bits[32:required_bits]
+    checksum = int.from_bytes(bits_to_bytes(all_bits[32:64]), "big")
+    message_bits = all_bits[64:required_bits]
     message_bytes = bits_to_bytes(message_bits)
+
+    if zlib.crc32(message_bytes) != checksum:
+        raise ValueError("CRC32 checksum mismatch; extracted data may be corrupted.")
 
     try:
         return message_bytes.decode("utf-8")

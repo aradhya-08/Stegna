@@ -161,3 +161,22 @@ def test_embed_extract_bmp_unicode(tmp_path):
     embed_message(input_path, output_path, "नमस्ते")
 
     assert extract_message(output_path) == "नमस्ते"
+
+
+def test_detect_corrupted_payload_crc32(tmp_path):
+    input_path = tmp_path / "input.png"
+    output_path = tmp_path / "encoded.png"
+
+    Image.new("RGB", (100, 100), "white").save(input_path)
+    embed_message(input_path, output_path, "CRC32 integrity test")
+
+    with Image.open(output_path) as original:
+        image = original.convert("RGB")
+
+    pixel = list(image.getpixel((22, 0)))
+    pixel[0] ^= 1
+    image.putpixel((22, 0), tuple(pixel))
+    image.save(output_path)
+
+    with pytest.raises(ValueError, match="CRC32 checksum mismatch"):
+        extract_message(output_path)

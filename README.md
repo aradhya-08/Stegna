@@ -79,13 +79,23 @@ python3 -m stegna info samples/learning.png
 python3 -m stegna analyze samples/learning.png
 ```
 
-### 3. Embed a text message
+### 3. Export a JSON forensic report
+
+Analysis results can also be saved as a structured JSON report:
+
+```bash
+python3 -m stegna analyze samples/learning.png --output report.json
+```
+
+The report includes the file path, detected format, and analysis results.
+
+### 4. Embed a text message
 
 ```bash
 python3 -m stegna embed samples/large.png samples/encoded.png "Hello from Stegna!"
 ```
 
-### 4. Extract a hidden message
+### 5. Extract a hidden message
 
 Default length-prefixed extraction:
 
@@ -99,7 +109,7 @@ Marker-based extraction (for images using an ending marker such as `$t3g0`):
 python3 -m stegna extract challenge.png --method marker
 ```
 
-### 5. View available commands
+### 6. View available commands
 
 ```bash
 python3 -m stegna --help

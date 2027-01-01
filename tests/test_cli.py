@@ -122,3 +122,52 @@ def test_cli_analyze_json_report(monkeypatch, tmp_path, capsys):
     assert report["detected_format"] == "PNG"
     assert report["analysis"]["dimensions"] == [10, 10]
     assert "JSON report saved to:" in capsys.readouterr().out
+
+
+def test_cli_detailed_json_report(monkeypatch, tmp_path):
+    import hashlib
+    import json
+
+    file_path = tmp_path / "sample.png"
+    report_path = tmp_path / "detailed.json"
+    Image.new("RGB", (10, 10), "white").save(file_path)
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["stegna", "analyze", str(file_path),
+         "--output", str(report_path), "--format", "json"],
+    )
+
+    main()
+
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+
+    assert report["report_title"] == "Stegna Digital Forensic Report"
+    assert report["detected_format"] == "PNG"
+    assert report["file_information"]["sha256"] == hashlib.sha256(
+        file_path.read_bytes()
+    ).hexdigest()
+    assert report["findings"]
+    assert "severity" in report["findings"][0]
+    assert report["analysis"]["dimensions"] == [10, 10]
+
+
+def test_cli_text_report(monkeypatch, tmp_path):
+    file_path = tmp_path / "sample.png"
+    report_path = tmp_path / "detailed.txt"
+    Image.new("RGB", (10, 10), "white").save(file_path)
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["stegna", "analyze", str(file_path),
+         "--output", str(report_path), "--format", "txt"],
+    )
+
+    main()
+
+    report = report_path.read_text(encoding="utf-8")
+
+    assert "STEGNA DIGITAL FORENSIC REPORT" in report
+    assert "SHA-256:" in report
+    assert "FINDINGS" in report
+    assert "RAW ANALYSIS RESULTS" in report

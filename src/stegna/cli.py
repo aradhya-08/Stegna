@@ -5,6 +5,7 @@ import json
 from stegna.core.detector import detect_file_type
 from stegna.core.plugin_manager import get_plugin
 from stegna.plugins.lsb import embed_message, extract_message, extract_message_marker
+from stegna.report import build_report, format_text_report
 
 
 def main():
@@ -31,7 +32,13 @@ def main():
     analyze_parser.add_argument("file", help="Path to the file to analyse")
     analyze_parser.add_argument(
         "--output",
-        help="Save analysis results as a JSON report",
+        help="Save a detailed forensic report to a file",
+    )
+    analyze_parser.add_argument(
+        "--format",
+        choices=("json", "txt"),
+        default="json",
+        help="Report format (default: json)",
     )
 
     embed_parser = subparsers.add_parser(
@@ -85,14 +92,15 @@ def main():
             result = plugin(args.file)
 
             if args.output:
-                report = {
-                    "file": args.file,
-                    "detected_format": file_type,
-                    "analysis": result,
-                }
+                report = build_report(args.file, file_type, result)
+
                 with open(args.output, "w", encoding="utf-8") as report_file:
-                    json.dump(report, report_file, indent=4, default=str)
-                print("JSON report saved to:", args.output)
+                    if args.format == "json":
+                        json.dump(report, report_file, indent=4, default=str)
+                    else:
+                        report_file.write(format_text_report(report))
+
+                print(f"{args.format.upper()} report saved to:", args.output)
 
             print("\nAnalysis results:")
             for key, value in result.items():
